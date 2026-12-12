@@ -210,6 +210,12 @@ behält die Adresse ihrer Seite: Verschieben oder Umbenennen der Seite
 nimmt ihre Übersetzungen mit. Eine Seite mit Übersetzungen lässt sich
 erst nach ihnen löschen.
 
+Ein geteilter Block wird genauso übersetzt: Öffnen Sie ihn unter
+**Shared blocks** und drücken Sie **Translate** neben einem Kürzel. Seine Übersetzung beginnt als einfache Kopie, nicht als Entwurf:
+Seiten in dieser Sprache zeigen sie sofort, überall wo sie den geteilten
+Block zeigen; übersetzen Sie ihn also gleich. Seine Kürzel stehen auch in
+seiner Zeile in der Seitenliste.
+
 Ein Link auf eine andere Seite über ihre Datei (`[Über uns](about.md)`)
 führt zur Übersetzung in der Sprache der Seite, wenn es eine gibt; eine
 ausgeschriebene Adresse (`/about`, `/en/about`) führt genau dorthin.

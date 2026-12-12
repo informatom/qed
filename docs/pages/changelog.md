@@ -18,6 +18,12 @@ itself (App → Check for updates).
   or **Magazine**: two columns in smaller type, each top-level page
   opening on a new page with its title across both columns. Columns,
   text with image and galleries are stacked in the column.
+- **Translated shared blocks** (#165): on a site in several languages,
+  a shared block gets a translation like a page: open it and click
+  **Translate** beside the language. Pages in that language then show
+  the translation wherever they show the shared block; its language
+  buttons sit on its row under Shared blocks. AI assistants (MCP) can
+  make and write them too (`shared/teaser.en.md`).
 
 ## 0.21.0 · 2026-11-23
 

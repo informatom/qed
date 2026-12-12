@@ -75,6 +75,7 @@
     iconSvgs,
     mainPath,
     sharedName,
+    sharedBaseName,
     pageLabel,
     formatLabel,
     podcastFormats,
@@ -103,6 +104,46 @@
   // So do shared blocks, by their file in shared/.
   let selectedShared = $derived(site?.shared.find((p) => p.file === selectedFile) ?? null);
   let panelOpen = $derived(selected !== null || editingFooter || editingEpisodeLayout || selectedShared !== null);
+
+  // A shared block's translations (#165) hang on its row as language
+  // buttons, like a page's. One whose shared block is gone keeps a row.
+  let sharedNames = $derived(new Set(site?.shared.filter((p) => !p.language).map(sharedName)));
+  let sharedRows = $derived((site?.shared ?? []).filter((p) => !p.language || !sharedNames.has(sharedBaseName(p))));
+  /** Each shared block's translations, by its name. */
+  let sharedTranslations = $derived.by(() => {
+    const byName = new Map<string, Page[]>();
+    for (const piece of site?.shared ?? []) {
+      const base = sharedBaseName(piece);
+      if (piece.language && sharedNames.has(base)) byName.set(base, [...(byName.get(base) ?? []), piece]);
+    }
+    return byName;
+  });
+
+  /** The open shared block in each of the site's languages, the main one first. */
+  let sharedLanguages = $derived.by(() => {
+    if (!site || !selectedShared || !Object.keys(site.config.languages ?? {}).length) return [];
+    const base = sharedBaseName(selectedShared);
+    const codes: (string | null)[] = [null, ...Object.keys(site.config.languages ?? {}).sort()];
+    return codes.map((code) => ({
+      code: code ?? site!.config.language.toLowerCase(),
+      piece: site!.shared.find((p) => sharedBaseName(p) === base && (p.language ?? null) === code) ?? null,
+    }));
+  });
+
+  /** Starts the open shared block's translation into `code` and opens it. */
+  async function translateShared(code: string) {
+    if (!site || !selectedShared) return;
+    const base = sharedBaseName(selectedShared);
+    const original = site.shared.find((p) => !p.language && sharedName(p) === base);
+    if (!original) return;
+    try {
+      const piece = await commands.createTranslation(site.root, original.file, code);
+      replaceShared(piece);
+      selectedFile = piece.file;
+    } catch (e) {
+      await message(String(e), { title: "Can't start the translation", kind: "error" });
+    }
+  }
 
   /** The pages (the footer, the episode layout) that show the shared block `name`. */
   function sharedUsers(name: string): string[] {
@@ -995,7 +1036,7 @@
             {#if newSharedError}<p role="alert" class="text-xs text-error">{newSharedError}</p>{/if}
           </li>
         {/if}
-        {#each site.shared as piece (piece.file)}
+        {#each sharedRows as piece (piece.file)}
           {@const users = sharedUsers(sharedName(piece))}
           <li id="shared-{sharedName(piece)}" class="flex items-center gap-1">
             <span class="w-6 shrink-0"></span>
@@ -1015,6 +1056,12 @@
                 </span>
               </div>
             </button>
+            {#each sharedTranslations.get(sharedName(piece)) ?? [] as translation (translation.file)}
+              <button type="button" id="shared-translation-{sharedName(translation)}"
+                class={["btn btn-xs shrink-0 font-mono uppercase", translation.file === selectedFile ? "btn-primary" : "btn-ghost"]}
+                title="{translation.front.title} ({translation.language})"
+                onclick={() => select(translation.file)}>{translation.language}</button>
+            {/each}
           </li>
         {:else}
           {#if newSharedTitle === null}
@@ -1081,7 +1128,10 @@
 
       {#if selectedShared}
         {#key selectedShared.file}
-          <SharedEditor siteRoot={site.root} piece={selectedShared} usedOn={sharedUsers(sharedName(selectedShared))}
+          <SharedEditor siteRoot={site.root} piece={selectedShared} usedOn={sharedUsers(sharedBaseName(selectedShared))}
+            languages={sharedLanguages}
+            onopen={(piece) => select(piece.file)}
+            ontranslate={translateShared}
             bind:dirty={editorDirty}
             onsaved={replaceShared}
             ondeleted={pageDeleted}

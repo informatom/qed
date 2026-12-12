@@ -1321,6 +1321,26 @@ rest is done.
   with image, galleries) stacked in the column, only top-level pages on
   a new page, their heading across both columns (a float in the page's
   scope). Title page and contents stay one column. Built 2026-11-23.
+- **#165 Translated shared blocks through MCP.** The build uses a shared
+  block's translation (`shared/teaser.en.md` wins over `shared/teaser.md`
+  on an English page, `shared::expand`), but `write_page` refuses that
+  file: `editing::write_part_text` wants the name to equal its slug, and
+  the dot in `teaser.en` isn't part of one ("a shared block's name is
+  lowercase letters, digits and dashes"). The app's own save of a piece
+  (`shared::existing`) has the same check. Found in a sibling project
+  (2026-12-10): a shared "projekt-cta" couldn't be translated, so the
+  English pages hold the Call to action each on their own, to be merged
+  once this works. Accept `<slug>.<code>` where `<code>` is one of the
+  site's languages (like `footer.en.md`); also offer it in `create_translation`
+  and the app's Shared blocks list, and mention it in the MCP guide.
+  *Done 2026-12-12*, decided with the user: in the app a shared
+  block's translations are language buttons on its row and in its
+  editor, like a page's (Translate starts one); they aren't offered in
+  the Shared block picker. A translation starts as a plain copy, not a
+  draft: until translated, pages show the same blocks as before. A
+  shared block with translations can't be deleted before them; a
+  translation always can. write_page takes `shared/<name>.<code>.md`
+  only for one of the site's languages and an existing `<name>`.
 
 ## Dropped
 

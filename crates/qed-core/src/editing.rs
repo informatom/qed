@@ -151,15 +151,8 @@ pub fn write_part_text(root: &Path, file: &Path, text: &str, stamp: &str) -> Res
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or_default();
-    if file.starts_with(SHARED_DIR) && crate::slug::slugify(name) != name {
-        return Err(SiteError::Invalid {
-            path: file.to_path_buf(),
-            message: format!(
-                "a shared block's name is lowercase letters, digits and dashes: {}",
-                crate::slug::slugify(name)
-            ),
-        }
-        .into());
+    if file.starts_with(SHARED_DIR) {
+        check_shared_name(root, file, name, text)?;
     }
     if !text.trim().is_empty() {
         page::parse(text).map_err(|error| SiteError::Invalid {
@@ -168,6 +161,40 @@ pub fn write_part_text(root: &Path, file: &Path, text: &str, stamp: &str) -> Res
         })?;
     }
     replace_checked(root, file, &now, text)
+}
+
+/// Refuses a shared block's file whose name isn't a piece's (`teaser`) or
+/// a translation's (`teaser.en`, #165) into one of the site's languages,
+/// of a piece that exists. Removing (empty `text`) needs only a sound name.
+fn check_shared_name(root: &Path, file: &Path, name: &str, text: &str) -> Result<(), SiteError> {
+    let invalid = |message: String| SiteError::Invalid {
+        path: file.to_path_buf(),
+        message,
+    };
+    if !crate::shared::is_name(name) {
+        return Err(invalid(format!(
+            "a shared block's name is lowercase letters, digits and dashes ({}), \
+             a translation's adds one of the site's languages (teaser.en)",
+            crate::slug::slugify(name)
+        )));
+    }
+    let (base, Some(code)) = crate::shared::split_name(name) else {
+        return Ok(());
+    };
+    if text.trim().is_empty() {
+        return Ok(());
+    }
+    if !site::read_config(root)?.languages.contains_key(code) {
+        return Err(invalid(format!(
+            "“{code}” isn't one of the site's languages; add it to the settings first"
+        )));
+    }
+    if !root.join(SHARED_DIR).join(format!("{base}.md")).is_file() {
+        return Err(invalid(format!(
+            "there's no shared block “{base}” to translate; write {SHARED_DIR}/{base}.md first"
+        )));
+    }
+    Ok(())
 }
 
 /// Notes for `:icon-name:` in a page's text (`raw`, parsed as `content`)
@@ -449,6 +476,38 @@ mod tests {
         let error =
             write_part_text(root, Path::new("shared/My Teaser.md"), "x", &stamp).unwrap_err();
         assert!(error.to_string().contains("my-teaser"), "{error}");
+
+        // A translation (#165): only into one of the site's languages, and
+        // only of a shared block that exists.
+        let english = Path::new("shared/teaser.en.md");
+        let (_, empty) = page_text(root, english).unwrap();
+        let hello = "+++\ntitle = \"Teaser\"\n+++\n\nHello\n";
+        let error = write_part_text(root, english, hello, &empty).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("isn't one of the site's languages"),
+            "{error}"
+        );
+        fs::write(
+            root.join("site.toml"),
+            "title = \"S\"\n[languages.en]\ntitle = \"S\"\n",
+        )
+        .unwrap();
+        write_part_text(root, english, hello, &empty).unwrap();
+        let shared = site::open(root).unwrap().shared;
+        assert_eq!(shared[1].file, english);
+        assert_eq!(shared[1].language.as_deref(), Some("en"));
+        let error =
+            write_part_text(root, Path::new("shared/other.en.md"), hello, &empty).unwrap_err();
+        assert!(
+            error.to_string().contains("no shared block “other”"),
+            "{error}"
+        );
+        let error =
+            write_part_text(root, Path::new("shared/teaser.en.x.md"), hello, &empty).unwrap_err();
+        assert!(error.to_string().contains("lowercase letters"), "{error}");
+
         let error = write_part_text(root, Path::new("pages/index.md"), "x", &stamp).unwrap_err();
         assert!(
             matches!(error, EditError::Site(SiteError::NotAPage(_))),

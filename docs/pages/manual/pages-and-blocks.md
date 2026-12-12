@@ -188,6 +188,12 @@ row (*EN*); a click opens one. A translation keeps the address of its
 page: moving or renaming the page takes its translations along. A page
 with translations can only be deleted after them.
 
+A shared block is translated the same way: open it under **Shared
+blocks** and press **Translate** next to a code. Its translation starts
+as a plain copy, not a draft: pages in that language show it at once,
+wherever they show the shared block, so translate it right away. Its
+codes sit on its row in the page list, too.
+
 A link to another page by its file (`[About](about.md)`) leads to the
 translation in the page's own language, when there is one; an address
 written out (`/about`, `/en/about`) leads exactly there.

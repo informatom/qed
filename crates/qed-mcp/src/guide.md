@@ -92,7 +92,7 @@ Text inside code fences (```) is never read as a block. Markdown text may use `$
 Some files hold blocks but aren't pages; read_page and write_page take them too, and list_pages names them at the end:
 
 - `footer.md`: the blocks at the bottom of every page (`footer.en.md` for a further language). Columns work well there. The footer also shows the footer menu, the pages with `menu = "footer"` (imprint, privacy and the like), below those blocks.
-- `shared/<name>.md`: a shared block, the same blocks on several pages; a page shows it with `::: shared` and `name = "<name>"`.
+- `shared/<name>.md`: a shared block, the same blocks on several pages; a page shows it with `::: shared` and `name = "<name>"`. `shared/<name>.en.md` is its translation (see Languages).
 - `episode.md`: the layout of podcast episode pages.
 
 The site's own settings are `site.toml`, read with read_settings and written with write_settings. Keep everything you don't change as it is. The settings:
@@ -204,6 +204,7 @@ A site can be in several languages: the main one (`language` in site.toml) at `/
 2. Make each page's translation with create_translation (`pages/about.md` and `en` give `pages/about.en.md`, at `/en/about`); the start page's is `pages/index.en.md`, at `/en/`. Don't write `.en.md` files any other way.
 3. A translation starts as a draft copy. Translate its title and text with write_page and take out `draft = true`, or it isn't on the website.
 4. The footer in that language is `footer.en.md` (write it with write_page); without one, pages in that language show the main footer.
+5. A shared block's translation is `shared/teaser.en.md`: make it with create_translation (`shared/teaser.md` and `en`), then translate it with write_page. It is no draft: it shows on English pages at once, wherever they show `teaser` (keep `name = "teaser"` there). Without one, they show the shared block itself.
 
 Menus, post lists and feeds of each language show only its own pages; a page without a translation isn't there in that language. A switch in the header leads between the languages by itself, so don't make links or menu entries for that. A hand-made menu is the same in every language: page entries lead to the page's translation and show its title; give links, groups and renamed pages their title in each further language with `titles = { en = "About us" }`. Links in a translation point to the main language's file (`[About](about.md)`) and lead to its translation where there is one.
 

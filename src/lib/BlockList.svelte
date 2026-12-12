@@ -668,7 +668,8 @@
                 {@render field("Shows", "the same blocks on every page that uses it")}
                 <select class="select w-full" bind:value={block.name}>
                   <option value={null}>Pick a shared block…</option>
-                  {#each shared?.pieces ?? [] as option (option.file)}
+                  <!-- Translations (teaser.en) aren't picked: pages in that language show them by themselves (#165). -->
+                  {#each (shared?.pieces ?? []).filter((p) => !p.language) as option (option.file)}
                     <option value={sharedName(option)}>{option.front.title}</option>
                   {/each}
                   {#if block.name && !piece}<option value={block.name}>{block.name} (missing)</option>{/if}

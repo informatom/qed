@@ -12,6 +12,9 @@
 //!
 //! When the site is built, each Shared block is replaced by the piece's
 //! blocks, so they render with the page's links, like the footer's.
+//!
+//! A piece can have translations into the site's further languages, like
+//! pages (#165): `shared/teaser.en.md` is `teaser` on English pages.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -45,6 +48,36 @@ fn file_of(name: &str) -> PathBuf {
     Path::new(SHARED_DIR).join(format!("{name}.md"))
 }
 
+/// A name split into the piece's own name and, for a translation, its
+/// language: `teaser.en` is `("teaser", Some("en"))`.
+pub fn split_name(name: &str) -> (&str, Option<&str>) {
+    match name.split_once('.') {
+        Some((base, code)) => (base, Some(code)),
+        None => (name, None),
+    }
+}
+
+/// Whether `name` is a piece's name (`teaser`: lowercase letters, digits
+/// and dashes) or a translation's (`teaser.en`). Names come from the UI
+/// and assistants, so `..` and the like are refused.
+pub fn is_name(name: &str) -> bool {
+    let plain = |part: &str| !part.is_empty() && slugify(part) == part;
+    match split_name(name) {
+        (base, None) => plain(base),
+        (base, Some(code)) => plain(base) && plain(code),
+    }
+}
+
+/// The names of the translations of the piece `name`, sorted.
+pub fn translations(site: &Site, name: &str) -> Vec<String> {
+    site.shared
+        .iter()
+        .map(name_of)
+        .filter(|other| matches!(split_name(other), (base, Some(_)) if base == name))
+        .map(str::to_string)
+        .collect()
+}
+
 /// Reads every piece in `shared/`, sorted by name.
 pub(crate) fn load(root: &Path) -> Result<Vec<Page>, SiteError> {
     let folder = root.join(SHARED_DIR);
@@ -76,7 +109,7 @@ pub(crate) fn load(root: &Path) -> Result<Vec<Page>, SiteError> {
                     error,
                 })?;
             Ok(Page {
-                language: None,
+                language: split_name(&name).1.map(str::to_string),
                 path: path_of(&name),
                 file,
                 content,
@@ -155,7 +188,7 @@ fn update(
 /// come from the UI, so `..` and the like are refused.
 fn existing(root: &Path, name: &str) -> Result<PathBuf, SiteError> {
     let file = file_of(name);
-    if !name.is_empty() && slugify(name) == name && root.join(&file).is_file() {
+    if is_name(name) && root.join(&file).is_file() {
         Ok(file)
     } else {
         Err(SiteError::NotAPage(file))
@@ -177,9 +210,65 @@ pub fn users(site: &Site, name: &str) -> Vec<String> {
     found
 }
 
-/// Deletes the piece `name`, unless a page or the footer still shows it.
+/// Starts the translation of the piece `name` into `language`, one of the
+/// site's further languages: a copy beside it (`teaser.en.md` for
+/// `teaser.md`), to be translated. Unlike a page's it isn't a draft: until
+/// it's translated, pages in that language show the same blocks as before.
+pub fn create_translation(site: &Site, name: &str, language: &str) -> Result<Page, SiteError> {
+    let file = existing(&site.root, name)?;
+    let invalid = |message: String| SiteError::Invalid {
+        path: file.clone(),
+        message,
+    };
+    if split_name(name).1.is_some() {
+        return Err(invalid("it is a translation itself".to_string()));
+    }
+    if !site.config.languages.contains_key(language) {
+        return Err(invalid(format!(
+            "“{language}” isn't one of the site's languages (Site → Languages)"
+        )));
+    }
+    let new_name = format!("{name}.{language}");
+    let new_file = file_of(&new_name);
+    let new_full = site.root.join(&new_file);
+    if new_full.exists() {
+        return Err(invalid(format!(
+            "it already has a translation into “{language}”"
+        )));
+    }
+    let original = site::read(&site.root.join(&file))?;
+    let content = page::parse(&original).map_err(|error| SiteError::Page {
+        path: file.clone(),
+        error,
+    })?;
+    site::write_new(&new_full, &original)?;
+    Ok(Page {
+        language: Some(language.to_string()),
+        path: path_of(&new_name),
+        file: new_file,
+        content,
+    })
+}
+
+/// Deletes the piece `name`, unless a page or the footer still shows it,
+/// or it still has translations. A translation can always go: pages in its
+/// language then show the piece itself.
 pub fn delete(site: &Site, name: &str) -> Result<(), SiteError> {
     let file = existing(&site.root, name)?;
+    let translated = translations(site, name);
+    if !translated.is_empty() {
+        let codes: Vec<&str> = translated
+            .iter()
+            .filter_map(|other| split_name(other).1)
+            .collect();
+        return Err(SiteError::Invalid {
+            path: file,
+            message: format!(
+                "it has translations ({}); delete those first",
+                codes.join(", ")
+            ),
+        });
+    }
     let used_by = users(site, name);
     if !used_by.is_empty() {
         let places: Vec<String> = used_by
@@ -374,6 +463,44 @@ mod tests {
         fs::remove_file(dir.path().join("pages/contact.md")).unwrap();
         delete(&site::open(dir.path()).unwrap(), "hours").unwrap();
         assert!(!dir.path().join("shared/hours.md").exists());
+    }
+
+    #[test]
+    fn translates_pieces() {
+        let dir = site_folder();
+        fs::write(
+            dir.path().join("site.toml"),
+            "title = \"Test\"\n[languages.en]\ntitle = \"Test\"\n",
+        )
+        .unwrap();
+        create(dir.path(), "Anruf", vec![text("Ruf an!")]).unwrap();
+        let site = site::open(dir.path()).unwrap();
+        assert!(create_translation(&site, "anruf", "fr").is_err());
+        // Through site::create_translation, as the app and MCP call it.
+        let english = site::create_translation(&site, Path::new("shared/anruf.md"), "en").unwrap();
+        assert_eq!(english.file, Path::new("shared/anruf.en.md"));
+        assert_eq!(english.language.as_deref(), Some("en"));
+        assert_eq!(english.content.blocks, [text("Ruf an!")]);
+        save_blocks(dir.path(), "anruf.en", vec![text("Call us!")]).unwrap();
+
+        let site = site::open(dir.path()).unwrap();
+        assert!(
+            create_translation(&site, "anruf", "en").is_err(),
+            "already there"
+        );
+        assert!(create_translation(&site, "anruf.en", "en").is_err());
+        assert_eq!(translations(&site, "anruf"), ["anruf.en"]);
+        let blocks = [shared("anruf")];
+        assert_eq!(expand_blocks(&site, &blocks, None), [text("Ruf an!")]);
+        assert_eq!(
+            expand_blocks(&site, &blocks, Some("en")),
+            [text("Call us!")]
+        );
+
+        let error = delete(&site, "anruf").unwrap_err().to_string();
+        assert!(error.contains("has translations (en)"), "{error}");
+        delete(&site, "anruf.en").unwrap();
+        delete(&site::open(dir.path()).unwrap(), "anruf").unwrap();
     }
 
     #[test]

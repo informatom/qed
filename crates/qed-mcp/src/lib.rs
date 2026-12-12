@@ -20,7 +20,7 @@ use qed_core::contributors::{EpisodePerson, Role};
 use qed_core::media::{self, Library};
 use qed_core::page::PageDate;
 use qed_core::site::SiteError;
-use qed_core::{editing, generator, history, site, target};
+use qed_core::{editing, generator, history, shared, site, target};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
@@ -116,7 +116,8 @@ struct CreatePage {
 #[derive(Deserialize, schemars::JsonSchema)]
 struct Translation {
     /// The page in the main language, as `list_pages` shows it:
-    /// `pages/about.md`, `pages/index.md` for the start page.
+    /// `pages/about.md`, `pages/index.md` for the start page; or a shared
+    /// block, `shared/teaser.md`.
     file: String,
     /// The further language's code, as in `[languages.en]`: `en`.
     language: String,
@@ -349,12 +350,20 @@ impl Qed {
         if let Some(layout) = &site.episode_layout {
             parts.push(format!("{} · the episode layout", layout.file.display()));
         }
-        parts.extend(site.shared.iter().map(|shared| {
-            format!(
-                "{} · shared block \"{}\"",
-                shared.file.display(),
-                shared.content.front.title
-            )
+        parts.extend(site.shared.iter().map(|piece| {
+            let name = shared::name_of(piece);
+            match shared::split_name(name) {
+                (base, Some(code)) => format!(
+                    "{} · shared block \"{}\", {code} translation of {base}",
+                    piece.file.display(),
+                    piece.content.front.title
+                ),
+                _ => format!(
+                    "{} · shared block \"{}\"",
+                    piece.file.display(),
+                    piece.content.front.title
+                ),
+            }
         }));
         if parts.is_empty() {
             out.push_str("\nNo footer or shared blocks yet (footer.md, shared/<name>.md).\n");
@@ -373,7 +382,7 @@ impl Qed {
     }
 
     #[tool(
-        description = "Replaces a page file's whole text, read with read_page. It must be a valid page with a title; mistakes come back with their line. Refused if the file changed since that read: read it again then. Recorded in the site's history. Also writes the footer, the episode layout and shared blocks (a new shared block is made by writing it; its name is lowercase letters, digits and dashes); for those, empty text removes the file."
+        description = "Replaces a page file's whole text, read with read_page. It must be a valid page with a title; mistakes come back with their line. Refused if the file changed since that read: read it again then. Recorded in the site's history. Also writes the footer, the episode layout and shared blocks (a new shared block is made by writing it; its name is lowercase letters, digits and dashes; `shared/teaser.en.md` is its translation, start it with create_translation); for those, empty text removes the file."
     )]
     async fn write_page(
         &self,
@@ -443,7 +452,7 @@ impl Qed {
     }
 
     #[tool(
-        description = "Makes a page's translation into one of the site's further languages (`[languages.en]` in site.toml; add the language with write_settings first): `pages/about.en.md` beside `pages/about.md`, at /en/about. It starts as a draft copy of the page; translate it with write_page and take out `draft = true` when it's done, or it isn't on the website. Returns the new file, text and stamp."
+        description = "Makes a page's translation into one of the site's further languages (`[languages.en]` in site.toml; add the language with write_settings first): `pages/about.en.md` beside `pages/about.md`, at /en/about. It starts as a draft copy of the page; translate it with write_page and take out `draft = true` when it's done, or it isn't on the website. A shared block (`shared/teaser.md`) gets its translation the same way (`shared/teaser.en.md`), but not as a draft: English pages show it at once. Returns the new file, text and stamp."
     )]
     async fn create_translation(
         &self,
@@ -454,11 +463,16 @@ impl Qed {
             site::create_translation(&site, Path::new(&file), language.trim()).map_err(text)?;
         self.record()?;
         let (content, stamp) = editing::page_text(&self.root, &page.file).map_err(text)?;
-        Ok(format!(
-            "Made /{} in {} (a draft).\nstamp: {stamp}\n\n{content}",
-            page.path,
-            page.file.display()
-        ))
+        let made = if page.file.starts_with(shared::SHARED_DIR) {
+            format!(
+                "Made {}, a copy to translate; {} pages show it already.",
+                page.file.display(),
+                page.language.as_deref().unwrap_or_default()
+            )
+        } else {
+            format!("Made /{} in {} (a draft).", page.path, page.file.display())
+        };
+        Ok(format!("{made}\nstamp: {stamp}\n\n{content}"))
     }
 
     #[tool(

@@ -808,17 +808,21 @@ pub enum SiteError {
     },
 }
 
-/// Reads the site in `root`: its settings and every page.
-pub fn open(root: &Path) -> Result<Site, SiteError> {
+/// The site's settings (`site.toml`) as they are, without reading pages.
+pub(crate) fn read_config(root: &Path) -> Result<SiteConfig, SiteError> {
     let config_path = root.join(CONFIG_FILE);
     if !config_path.is_file() {
         return Err(SiteError::NotASite(root.to_path_buf()));
     }
-    let mut config: SiteConfig =
-        toml::from_str(&read(&config_path)?).map_err(|source| SiteError::Config {
-            path: config_path,
-            source,
-        })?;
+    toml::from_str(&read(&config_path)?).map_err(|source| SiteError::Config {
+        path: config_path,
+        source,
+    })
+}
+
+/// Reads the site in `root`: its settings and every page.
+pub fn open(root: &Path) -> Result<Site, SiteError> {
+    let mut config = read_config(root)?;
     tidy_menu_pages(&mut config.main_menu);
 
     let mut files = Vec::new();
@@ -1862,8 +1866,15 @@ pub(crate) fn post_list_link(from: &str) -> String {
 /// the site's further languages (#145): a copy beside it (`about.en.md`
 /// for `about.md`), to be translated. It starts as a draft, so it isn't
 /// published half done, and without the page's old addresses, which stay
-/// with the original.
+/// with the original. A shared block's file (`shared/teaser.md`) gets its
+/// translation the same way (`shared::create_translation`, #165).
 pub fn create_translation(site: &Site, file: &Path, language: &str) -> Result<Page, SiteError> {
+    if file.parent() == Some(Path::new(crate::shared::SHARED_DIR))
+        && file.extension().is_some_and(|ext| ext == "md")
+        && let Some(name) = file.file_stem().and_then(|stem| stem.to_str())
+    {
+        return crate::shared::create_translation(site, name, language);
+    }
     let full = page_file(&site.root, file)?;
     let invalid = |message: String| SiteError::Invalid {
         path: file.to_path_buf(),

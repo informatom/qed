@@ -268,6 +268,11 @@ export function sharedName(piece: Page): string {
   return piece.file.replace(/^shared\//, "").replace(/\.md$/, "");
 }
 
+/** The name pages use for a shared block, for a translation too: `teaser` for `teaser.en` (#165). */
+export function sharedBaseName(piece: Page): string {
+  return sharedName(piece).split(".")[0];
+}
+
 /** A URL the app window can load a media file from (for thumbnails). */
 export function mediaUrl(root: string, name: string): string {
   return libraryUrl(root, "media", name);
