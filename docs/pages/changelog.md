@@ -11,6 +11,13 @@ refer to the [backlog](backlog.md) and [Done](done.md). Installers are on
 [GitHub](https://github.com/informatom/qed/releases); the app updates
 itself (App → Check for updates).
 
+## 0.22.1 · 2026-12-17
+
+- **Footer credit links to the website**: "Built with q.e.d." at the
+  bottom of every page now leads to
+  [qed.informatom.com](https://qed.informatom.com/) instead of the
+  GitHub repository. Publish a site again to update it.
+
 ## 0.22.0 · 2026-12-12
 
 A magazine layout for the site's PDF, and shared blocks in every
