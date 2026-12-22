@@ -69,7 +69,7 @@ For a UI problem, offer the simplest fix first: for #159 (2026-11-23) the user r
 
 ## qed status
 
-State on 2026-12-12: phases 1 (CMS + site generator), 2 (podcasting), 3 (beyond the basics) and 3.5 (theming) are done. **v0.22.0** (PDF as a magazine #164, translated shared blocks #165) is tagged (2026-12-12), after v0.21.0 (theming, 2026-11-23). The 0.17.0 release is still a draft on GitHub. Last backlog item number: #165. Learning posts: weights 1–80 (next post is 81).
+State on 2026-12-17: phases 1 (CMS + site generator), 2 (podcasting), 3 (beyond the basics) and 3.5 (theming) are done. **v0.22.1** (footer credit links to qed.informatom.com, 2026-12-17) is tagged, after v0.22.0 (PDF as a magazine #164, translated shared blocks #165, 2026-12-12) and v0.21.0 (theming, 2026-11-23). The 0.17.0 release is still a draft on GitHub. Last backlog item number: #165. Learning posts: weights 1–80 (next post is 81).
 
 Phase 3.5 "Theming" (#159–#163) done on 2026-11-23 (decisions in docs/pages/theming.md): Material 3's roles; Hero and Call to action outlined by default (light container shade, 2 px border in the color, headline in an on-container tone; `hero_solid`/`call_to_action_solid` for the old fill), a Hero without an image only as high as its text, footer plain with a 4 px accent line on top, headings in a deep primary tone (`[colors] headings`), the chosen option in the app's button rows in primary (#159). New defaults change existing sites on purpose (q.e.d.'s own look). Not wanted: borders for boxes and sections ("too much"), colored link text, a pale tint with base-content text, more header options (#161 closed).
 
@@ -96,6 +96,8 @@ Don't shape q.e.d. after Jekyll: no Jekyll importer, no features whose only reas
 
 **Why:** 2026-10-26 the user stopped a half-built importer: "we push q.e.d. in direction of Jekyll, what I don't want." q.e.d. is a block CMS for non-technical podcasters.
 **How to apply:** when a migrated site needs something q.e.d. lacks, discuss it as a feature in q.e.d.'s own terms (blocks, page tree) before building; ask whether it's worth having without the Jekyll context. Related: qed-project-vision, ask-questions-freely.
+
+kramdown tables without a header row (and rows continued with a trailing `\`) render as a plain paragraph in comrak. Fix in the page: an empty header row `| | |` + `|---|---|` above, continuation lines joined with `<br>` (user's choice, informatom.com Impressum + CV, 2026-12-22).
 
 ## qed test sites
 
